@@ -329,38 +329,51 @@ int main() {
 	while (std::getline(file, line)) {
 		//add the liens data to the componenet vector
 		std::unique_ptr<Component> tempComp = createComp(line);
+		//if createComp returns nullptr
 		if (tempComp == nullptr) {
 			continue;
 		}
+		//add the component to comps
 		comps.push_back(std::move(tempComp));
 	}
 
+	//find the nodes in comps and make an unordered map of them
 	auto nodes = findNodes(comps);
 
+	//if UIC is off
 	if (!UIC) {
+		//start from a DC state
+		//create MNA matrix
 		System dcSystem = constructMatrix(comps, nodes, true);
+		//solve the system
 		std::vector<double> x = solve(dcSystem);
 		std::cout << "t=0.0";
+		//outpur the voltage at node
 		for (const auto& [node, index] : nodes) {
 			std::cout << " | V(" << node << ")=" << x[index];
 		}
 		std::cout << '\n';
+		//update caps and inductors
 		updateCapacitors(comps, nodes, x);
 		updateInductors(comps, nodes, x);
 	}
 
+	//loop that goes until timeStop
 	for (double t = timeIncrement; t <= timeStop + 1e-12; t += timeIncrement) {
+		//create MNA Matrix
 		System system = constructMatrix(comps, nodes);
+		//solve the system
 		std::vector<double> x = solve(system);
 		std::cout << "t=" << t;
+		//output the valotalge at each node
 		for (const auto& [node, index] : nodes) {
 			std::cout << " | V(" << node << ")=" << x[index];
 		}
 		std::cout << '\n';
-
+		//update caps and inductors
 		updateCapacitors(comps, nodes, x);
 		updateInductors(comps, nodes, x);
 	}
-
+	//return 0
 	return 0;
 }
