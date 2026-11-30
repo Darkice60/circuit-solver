@@ -1,3 +1,8 @@
+/*
+Darkice60
+main.cpp file for circuit-solver
+*/
+//include headers
 #include <iostream>
 #include <string>
 #include <vector>
@@ -11,30 +16,39 @@
 #include <tuple>
 #include <utility>
 
+//for intellisense loading on VSCode with MSVC
 #ifdef __INTELLISENSE__
 #include "components-declarations.hpp"
 #else
 import components;
 #endif
 
+//declare global time incremewnts and stops with default values 0.1 and 0.5
 double timeIncrement = 0.1;
 double timeStop = 0.5;
+//controls if UIC is on or not
 bool UIC = false;
 
+//Struct that holds the matrices for the MNA where A * x = b
 struct System {
 	std::vector<std::vector<double>> A;
 	std::vector<double> b;
 };
 
+//solves the matrix by Gaussian elimation with partial pivoting
 std::vector<double> solve(const System& system) {
+	//get the A and b matricers from System
 	const auto& A = system.A;
 	const auto& b = system.b;
 
 	int size = b.size();
 
+	//create a new x vector with size size filled with 0.0
 	std::vector<double> x(size, 0.0);
 
+	//create a new augmented matrix of A & b
 	std::vector<std::vector<double>> augmented(size, std::vector<double>(size + 1, 0.0));
+	//loop to load augmented
 	for (int i = 0; i < size; i++) {
 		for (int j = 0; j < size; j++) {
 			augmented[i][j] = A[i][j];
@@ -42,61 +56,92 @@ std::vector<double> solve(const System& system) {
 		augmented[i][size] = b[i];
 	}
 
+	//for the size of the matrix
 	for (int i = 0; i < size; i++) {
+		//assume the highest row is at i
 		int maxRow = i;
+		//for i +1 to size pf the matrix
 		for (int j = i + 1; j < size; j++) {
+			//then see if at j it is cgrerater than the previous max row
 			if (std::abs(augmented[j][i]) > std::abs(augmented[maxRow][i])) {
+				//if so the new maxrow is j
 				maxRow = j;
 			}
 		}
 
+		//if the maxrow is not i, then swap them
 		if (maxRow != i) {
 			std::swap(augmented[i], augmented[maxRow]);
 		}
 
+		//from i +1 to size
 		for (int k = i + 1; k < size; k++) {
+			//calculate the multiplier for gaussian elimeatination
 			double multiplier = augmented[k][i] / augmented[i][i];
+			//for i to size (inclu)
 			for (int j = i; j <= size; j++) {
+				//subrtract the rwo by the multiplier * the element at [i][j]
 				augmented[k][j] -= multiplier * augmented[i][j];
+				//(eleimantyes the row)
 			}
 		}
 	}
 
+	//back substitute
+	//for size - 1 to 0
 	for (int i = size - 1; i >= 0; i--) {
+		//the sum starts at [i][size]
 		double sum = augmented[i][size];
+		//for i + 1 to size
 		for (int j = i + 1; j < size; j++) {
+			//subtratc the other elements multiplied by x[j] on [i]
 			sum -= augmented[i][j] * x[j];
 		}
+		//complete the back substitution
 		x[i] = sum / augmented[i][i];
 	}
 
+	//return the solution matrix
 	return x;
 }
 
+//updates capacitors after each MNA loop
 void updateCapacitors(const std::vector<std::unique_ptr<Component>>& comps, const std::unordered_map<std::string, int>& nodes, const std::vector<double>& x) {
+	//for all elements in comps
 	for (const auto& comp : comps) {
+		//if the elemnety is a capacitor
 		if (auto* capacitor = dynamic_cast<Capacitor*>(comp.get())) {
+			//get its nodes
 			auto [node1, node2] = capacitor->getNodes();
+			//sget new voltages
 			double v1 = (node1 == "0") ? 0.0 : x[nodes.at(node1)];
 			double v2 = (node2 == "0") ? 0.0 : x[nodes.at(node2)];
+			//set a new previosu volatage
 			capacitor->setPrevVolt(v1 - v2);
 		}
 	}
 }
 
+//updates inductors after each MNA loop
 void updateInductors(const std::vector<std::unique_ptr<Component>>& comps, const std::unordered_map<std::string, int>& nodes, const std::vector<double>& x) {
+	//set the initial branch index eqwual to the number of nodes (as it is)
 	int branchIndex = nodes.size();
+	//for all elements in comps
 	for (const auto& comp : comps) {
+		//if the element is a voltage source, step the branch index
 		if (dynamic_cast<VoltageSource*>(comp.get())) {
 			branchIndex++;
 		}
+		//if it is an inductor
 		else if (auto* inductor = dynamic_cast<Inductor*>(comp.get())) {
+			//set a new prevuious current ans step the branch index
 			inductor->setPrevCurrent(x[branchIndex]);
 			branchIndex++;
 		}
 	}
 }
 
+//constructs the matrix (system)
 System constructMatrix(const std::vector<std::unique_ptr<Component>>& comps, const std::unordered_map<std::string, int>& nodes, bool isDC = false) {
 	int n = nodes.size();
 	int m = 0;
