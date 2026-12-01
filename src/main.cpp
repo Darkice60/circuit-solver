@@ -143,36 +143,50 @@ void updateInductors(const std::vector<std::unique_ptr<Component>>& comps, const
 
 //constructs the matrix (system)
 System constructMatrix(const std::vector<std::unique_ptr<Component>>& comps, const std::unordered_map<std::string, int>& nodes, bool isDC = false) {
+	//get the initial size of the MNA Array as the nodes siz and init m for voltage sources/branch currents
 	int n = nodes.size();
 	int m = 0;
+	//for all elemnst in comps
 	for (const auto& comp : comps) {
+		//if the type is a voltage source or inductor, incremnt m by 1
 		if (dynamic_cast<VoltageSource*>(comp.get()) || dynamic_cast<Inductor*>(comp.get())) {
 			m++;
 		}
 	}
 
+	//the size of A is n + m
 	int size = m + n;
+	//declare i1 and i2 for index variables
 	int i1, i2;
+	//set the initial branch index to n
 	int branchIndex = n;
+	//create 2 empty matrices for A and b in MNA 
 	std::vector<std::vector<double>> A(size, std::vector<double>(size, 0.0));
 	std::vector<double> b(size, 0);
 
+	//for all elements in comps
 	for (const auto& comp : comps) {
+		//if the componenet is a Resistor
 		if (auto* resistor = dynamic_cast<Resistor*>(comp.get())) {
+			//get teh reistsors conductance
 			double g = 1.0 / resistor->getResistance();
 
+			//get the nodes of the resistor
 			auto [node1, node2] = resistor->getNodes();
 
+			//if node1 isnt gnd, stamp the conducatnce at the corresponding place on the coeffcient matrix
 			if (node1 != "0") {
 				i1 = nodes.at(node1);
 				A[i1][i1] += g;
 			}
 
+			//if node2 isnt gnd, stamp the conducatnce at the corresponding place on the coeffcient matrix
 			if (node2 != "0") {
 				i2 = nodes.at(node2);
 				A[i2][i2] += g;
 			}
 
+			//if node1 & node2 arent gnd, stamp the conducatnce at the corresponding places on the coeffcient matrix
 			if (node1 != "0" && node2 != "0") {
 				i1 = nodes.at(node1);
 				i2 = nodes.at(node2);
@@ -180,21 +194,27 @@ System constructMatrix(const std::vector<std::unique_ptr<Component>>& comps, con
 				A[i2][i1] -= g;
 			}
 		}
+		//if the component is a currentSource
 		else if (auto* currentSource = dynamic_cast<CurrentSource*>(comp.get())) {
+			//get the current of the source 
 			double current = currentSource->getCurrent();
 
+			//get the nodes of the source
 			auto [node1, node2] = currentSource->getNodes();
 
+			//if node 1 is not gnd, stamp the current into the corresponding place on the b vector
 			if (node1 != "0") {
 				i1 = nodes.at(node1);
 				b[i1] -= current;
 			}
 
+			//if node 2 is not gnd, stamp the current into the corresponding place on the b vector
 			if (node2 != "0") {
 				i2 = nodes.at(node2);
 				b[i2] += current;
 			}
 		}
+		//
 		else if (auto* voltageSource = dynamic_cast<VoltageSource*>(comp.get())) {
 			double voltage = voltageSource->getVoltage();
 
