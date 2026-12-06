@@ -214,49 +214,64 @@ System constructMatrix(const std::vector<std::unique_ptr<Component>>& comps, con
 				b[i2] += current;
 			}
 		}
-		//
+		//if the component is a voltageSource
 		else if (auto* voltageSource = dynamic_cast<VoltageSource*>(comp.get())) {
+			//get the voltage
 			double voltage = voltageSource->getVoltage();
 
+			//get its nodes
 			auto [node1, node2] = voltageSource->getNodes();
 
+			//if node1 isnt gnd, stamp 1 into the corresponding place
 			if (node1 != "0") {
 				i1 = nodes.at(node1);
 				A[i1][branchIndex] += 1.0;
 				A[branchIndex][i1] += 1.0;
 			}
 
+			//if node2 isnt gnd, stamp -1 into the corresponding place
 			if (node2 != "0") {
 				i2 = nodes.at(node2);
 				A[i2][branchIndex] -= 1.0;
 				A[branchIndex][i2] -= 1.0;
 			}
 
+			//add the volatge to the b vector
 			b[branchIndex] += voltage;
+			//iterate the branch index variable for the next voltage source/inductor
 			branchIndex++;
 		}
+		//if the componenet is a capacitor
 		else if (auto* capacitor = dynamic_cast<Capacitor*>(comp.get())) {
+			//if it is at a DC state, skip this iteration
 			if (isDC) {
 				continue;
 			}
+			//get its conductatnce
 			double g = (capacitor->getCapacitance() / timeIncrement);
+			//get its nodes
 			auto [node1, node2] = capacitor->getNodes();
 
+			//get its previous voltage and equlavelanet current
 			double prevVolt = capacitor->getPrevVolt();
+			//calc the equivalent current
 			double iEq = g * prevVolt;
 
+			//if node 1 isnt gnd, stamp the conducatnce and current
 			if (node1 != "0") {
 				i1 = nodes.at(node1);
 				A[i1][i1] += g;
 				b[i1] += iEq;
 			}
 
+			//if node 2 isnt gnd, stamp the conducatnce and current
 			if (node2 != "0") {
 				i2 = nodes.at(node2);
 				A[i2][i2] += g;
 				b[i2] -= iEq;
 			}
 
+			//if both nodes arent gnd, stamp conducnatnces
 			if (node1 != "0" && node2 != "0") {
 				i1 = nodes.at(node1);
 				i2 = nodes.at(node2);
@@ -264,30 +279,38 @@ System constructMatrix(const std::vector<std::unique_ptr<Component>>& comps, con
 				A[i2][i1] -= g;
 			}
 		}
+		//if the component is an inductor
 		else if (auto* inductor = dynamic_cast<Inductor*>(comp.get())) {
+			//get the nodes
 			auto [node1, node2] = inductor->getNodes();
 
+			//if node1 is gnd, stamp 1 into teh approiate spots
 			if (node1 != "0") {
 				i1 = nodes.at(node1);
 				A[i1][branchIndex] += 1.0;
 				A[branchIndex][i1] += 1.0;
 			}
 
+			//if node2 is gnd, stamp -1 into the appropriate spots
 			if (node2 != "0") {
 				i2 = nodes.at(node2);
 				A[i2][branchIndex] -= 1.0;
 				A[branchIndex][i2] -= 1.0;
 			}
 
+			//if the state isnt DC
 			if (!isDC) {
+				//get the equivalent resistance
 				double rEq = (inductor->getInductance() / timeIncrement);
+				//stamp them in to A and b
 				A[branchIndex][branchIndex] -= rEq;
 				b[branchIndex] -= rEq * inductor->getPrevCurrent();
 			}
+			//icrement the branchindex
 			branchIndex++;
 		}
 	}
-
+	//return the system
 	return System{ A, b };
 }
 
