@@ -314,89 +314,117 @@ System constructMatrix(const std::vector<std::unique_ptr<Component>>& comps, con
 	return System{ A, b };
 }
 
+//find the total number and name of nodes in a ciurcuit
 std::unordered_map<std::string, int> findNodes(const std::vector<std::unique_ptr<Component>>& comps) {
+	//create an unordered map of nodes
 	std::unordered_map<std::string, int> nodes;
+	//init an index var for the unordered map
 	int i = 0;
+	//for all elements in comps
 	for (const auto& comp : comps) {
+		//get its nodes
 		auto [node1, node2] = comp->getNodes();
+		//for the nodes
 		for (const auto& node : { node1, node2 }) {
+			//if the node is 0 (gnd), continue
 			if (node == "0") {
 				continue;
 			}
-
+			//if the node is not already in the map
 			if (!nodes.contains(node)) {
+				//add it to i+1
 				nodes[node] = i++;
 			}
 		}
 	}
-
+	//return the node map
 	return nodes;
 }
 
+//create the component ptr from a string
 std::unique_ptr<Component> createComp(const std::string& data) {
+	//create a string stream and declarwe a name var
 	std::istringstream iss(data);
 	std::string name;
+	//if a name cannot be found from the stream return nullptr
 	if (!(iss >> name)) {
 		return nullptr;
 	}
 
+	//get the initila char of the string
 	char initialC = (char)tolower(name[0]);
 
+	//if the first char is a * (comment) return nullptr
 	if (initialC == '*') {
 		return nullptr;
 	}
 
+	//if the name/line starts with .tram
 	if (name == ".tran") {
+		//set the timeIncrement andf timeStop, if they cant be retrived
+		//terminate the program
 		if (!(iss >> timeIncrement >> timeStop)) {
 			std::cerr << "Invalid time formatting: " << data << '\n';
 			std::exit(1);
 		}
+		//declare a string flag for UIC
 		std::string uicFlag;
+		//if uic can be retrived and it equals UIC, set UIC equal to true
+		//and return nullptr
 		if (iss >> uicFlag && uicFlag == "uic") {
 			UIC = true;
 		}
 		return nullptr;
 	}
-
+	//get a value (resistance, capacitance, etc.) and nodes
 	double value;
 	std::string node1, node2;
+	//if they arent found/avalaible, terminate the program
 	if (!(iss >> node1 >> node2 >> value)) {
 		std::cerr << "Invalid component formatting: " << data << '\n';
 		std::exit(1);
 	}
 
-
+	//if the initial char is 'r', create andf return a new Resistor pointer
 	if (initialC == 'r') {
 		return std::make_unique<Resistor>(name, node1, node2, value);
 	}
+	//if the initial char is 'i', create andf return a new CurrentSource pointer
 	else if (initialC == 'i') {
 		return std::make_unique<CurrentSource>(name, node1, node2, value);
 	}
+	//if the initial char is 'v', create andf return a new VoltageSource pointer
 	else if (initialC == 'v') {
 		return std::make_unique<VoltageSource>(name, node1, node2, value);
 	}
+	//if the initial char is 'r', create andf return a new Capacitor pointer
 	else if (initialC == 'c') {
 		auto capacitor = std::make_unique<Capacitor>(name, node1, node2, value);
+		//if there is an itial voltage, add it bfore returning
 		double initialVoltage;
 		if (iss >> initialVoltage) {
 			capacitor->setPrevVolt(initialVoltage);
 		}
 		return capacitor;
 	}
+	//if the initial char is 'r', create andf return a new resistor pointer
 	else if (initialC == 'l') {
 		auto inductor = std::make_unique<Inductor>(name, node1, node2, value);
+		//if there is an initial current add if bfore returning
 		double initialCurrent;
 		if (iss >> initialCurrent) {
 			inductor->setPrevCurrent(initialCurrent);
 		}
 		return inductor;
 	}
+	//if it cant be found, terminate the program
 	else {
 		std::cerr << "Invalid component type" << std::endl;
 		std::exit(1);
 	}
 }
 
+//the main method
 int main() {
 	//read from circuit file
 	std::ifstream file("examples/circuit.ckt");

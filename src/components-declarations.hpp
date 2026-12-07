@@ -1,15 +1,13 @@
 #pragma once
 
-#include <string>
-#include <vector>
-#include <tuple>
-
+//component class
 class Component
 {
+    //attributes
 protected:
-    // Attributes
     std::string _name;
     std::string _node1, _node2;
+
 
 public:
     Component(std::string name, std::string node1, std::string node2)
@@ -44,12 +42,15 @@ public:
     virtual ~Component() = default;
 };
 
+//Resistor class, subclass of Component
 class Resistor : public Component
 {
+    //attributes
 private:
     double _resistance;
 
 public:
+    //constructor and Accsssors/mutators
     Resistor(std::string name, std::string node1, std::string node2, double resistance)
         : Component(name, node1, node2), _resistance(resistance) {
     }
@@ -65,12 +66,15 @@ public:
     }
 };
 
+//CurrentSource class, subclass of Component
 class CurrentSource : public Component
 {
+    //attributes
 private:
     double _current;
 
 public:
+    //constructor and Accsssors/mutators
     CurrentSource(std::string name, std::string node1, std::string node2, double current)
         : Component(name, node1, node2), _current(current) {
     }
@@ -86,12 +90,15 @@ public:
     }
 };
 
+//VoltageSource class, subclass of Component
 class VoltageSource : public Component
 {
+    //attributes
 private:
     double _voltage;
 
 public:
+    //constructor and Accsssors/mutators
     VoltageSource(std::string name, std::string node1, std::string node2, double voltage)
         : Component(name, node1, node2), _voltage(voltage) {
     }
@@ -107,11 +114,14 @@ public:
     }
 };
 
+//Capacitor class, subclass of Component
 class Capacitor : public Component {
+    //attributes
 private:
     double _capacitance;
     double _prevVolt = 0.0;
 public:
+    //constructor and Accsssors/mutators
     Capacitor(std::string name, std::string node1, std::string node2, double capacitance)
         : Component(name, node1, node2), _capacitance(capacitance) {
     }
@@ -137,11 +147,14 @@ public:
     }
 };
 
+//Inductor class, subclass of Component
 class Inductor : public Component {
+    //attributes
 private:
     double _inductance;
     double _prevCurrent = 0.0;
 public:
+    //constructor and Accsssors/mutators
     Inductor(std::string name, std::string node1, std::string node2, double inductance)
         : Component(name, node1, node2), _inductance(inductance) {
     }
