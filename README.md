@@ -20,7 +20,7 @@ $$
 \mathbf{Ax} = \mathbf{b}
 $$
 
-$$
+```math
 \begin{bmatrix}
 \mathbf{G} & \mathbf{B} \\
 \mathbf{C} & \mathbf{D}
@@ -34,7 +34,7 @@ $$
 \mathbf{i} \\
 \mathbf{e}
 \end{bmatrix}
-$$
+```
 
 - $\mathbf{G}$: Conductance matrix describing node-voltage relationships.
 - $\mathbf{B}$ and $\mathbf{C}$: Matrices describing connections between nodes and voltage-defined branches.
