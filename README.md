@@ -19,6 +19,7 @@ This is represented by a system of linear equations, a coeffcient matrix $\mathb
 $$
 \mathbf{Ax} = \mathbf{b}
 $$
+
 $$
 \begin{bmatrix}
 \mathbf{G} & \mathbf{B} \\
