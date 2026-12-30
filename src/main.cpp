@@ -15,6 +15,7 @@ main.cpp file for circuit-solver
 #include <cmath>
 #include <tuple>
 #include <utility>
+#include <stdexcept>
 
 //for intellisense loading on VSCode with MSVC
 #ifdef __INTELLISENSE__
@@ -74,6 +75,11 @@ std::vector<double> solve(const System& system) {
 			std::swap(augmented[i], augmented[maxRow]);
 		}
 
+		//check if the matrix is singualr, if it is throw an error
+		if (std::abs(augmented[i][i]) < 1e-12) {
+			throw std::runtime_error("Singular Matrix: Pivot is 0 or sufficiently close to 0.");
+		}
+
 		//from i +1 to size
 		for (int k = i + 1; k < size; k++) {
 			//calculate the multiplier for gaussian elimeatination
@@ -90,6 +96,10 @@ std::vector<double> solve(const System& system) {
 	//back substitute
 	//for size - 1 to 0
 	for (int i = size - 1; i >= 0; i--) {
+		//check if the matrix is singualr, if it is throw an error
+		if (std::abs(augmented[i][i]) < 1e-12) {
+			throw std::runtime_error("Singular Matrix: Pivot is 0 or sufficiently close to 0.");
+		}
 		//the sum starts at [i][size]
 		double sum = augmented[i][size];
 		//for i + 1 to size
@@ -362,10 +372,9 @@ std::unique_ptr<Component> createComp(const std::string& data) {
 	//if the name/line starts with .tram
 	if (name == ".tran") {
 		//set the timeIncrement andf timeStop, if they cant be retrived
-		//terminate the program
+		//throw an error
 		if (!(iss >> timeIncrement >> timeStop)) {
-			std::cerr << "Invalid time formatting: " << data << '\n';
-			std::exit(1);
+			throw std::invalid_argument("Invalid time formatting" + data);
 		}
 		//declare a string flag for UIC
 		std::string uicFlag;
@@ -379,10 +388,9 @@ std::unique_ptr<Component> createComp(const std::string& data) {
 	//get a value (resistance, capacitance, etc.) and nodes
 	double value;
 	std::string node1, node2;
-	//if they arent found/avalaible, terminate the program
+	//if they arent found/avalaible, throw an error
 	if (!(iss >> node1 >> node2 >> value)) {
-		std::cerr << "Invalid component formatting: " << data << '\n';
-		std::exit(1);
+		throw std::invalid_argument("Invalid component formatting" + data);
 	}
 
 	//if the initial char is 'r', create andf return a new Resistor pointer
@@ -417,78 +425,83 @@ std::unique_ptr<Component> createComp(const std::string& data) {
 		}
 		return inductor;
 	}
-	//if it cant be found, terminate the program
+	//if it cant be found, throw an error
 	else {
-		std::cerr << "Invalid component type" << std::endl;
-		std::exit(1);
+		throw std::invalid_argument("Invalid component type" + data);
 	}
 }
 
 //the main method
 int main() {
-	//read from circuit file
-	std::ifstream file("examples/circuit.ckt");
+	try {
+		//read from circuit file
+		std::ifstream file("examples/circuit.ckt");
 
-	//if the file cant be opened
-	if (!file.is_open()) {
-		std::cerr << "Error, file not opened" << std::endl;
+		//if the file cant be opened
+		if (!file.is_open()) {
+			std::cerr << "Error, file not opened" << std::endl;
+			return 1;
+		}
+
+		//declare component arrya
+		std::vector<std::unique_ptr<Component>> comps;
+
+		//decalre strring to parse file lines
+		std::string line;
+
+		//while the file has lines
+		while (std::getline(file, line)) {
+			//add the liens data to the componenet vector
+			std::unique_ptr<Component> tempComp = createComp(line);
+			//if createComp returns nullptr
+			if (tempComp == nullptr) {
+				continue;
+			}
+			//add the component to comps
+			comps.push_back(std::move(tempComp));
+		}
+
+		//find the nodes in comps and make an unordered map of them
+		auto nodes = findNodes(comps);
+
+		//if UIC is off
+		if (!UIC) {
+			//start from a DC state
+			//create MNA matrix
+			System dcSystem = constructMatrix(comps, nodes, true);
+			//solve the system
+			std::vector<double> x = solve(dcSystem);
+			std::cout << "t=0.0";
+			//outpur the voltage at node
+			for (const auto& [node, index] : nodes) {
+				std::cout << " | V(" << node << ")=" << x[index];
+			}
+			std::cout << '\n';
+			//update caps and inductors
+			updateCapacitors(comps, nodes, x);
+			updateInductors(comps, nodes, x);
+		}
+
+		//loop that goes until timeStop
+		for (double t = timeIncrement; t <= timeStop + 1e-12; t += timeIncrement) {
+			//create MNA Matrix
+			System system = constructMatrix(comps, nodes);
+			//solve the system
+			std::vector<double> x = solve(system);
+			std::cout << "t=" << t;
+			//output the valotalge at each node
+			for (const auto& [node, index] : nodes) {
+				std::cout << " | V(" << node << ")=" << x[index];
+			}
+			std::cout << '\n';
+			//update caps and inductors
+			updateCapacitors(comps, nodes, x);
+			updateInductors(comps, nodes, x);
+		}
+	}
+	catch (const std::exception& e) {
+		std::cerr << "Simulation Error: " << e.what() << '\n';
 		return 1;
-	}
-
-	//declare component arrya
-	std::vector<std::unique_ptr<Component>> comps;
-
-	//decalre strring to parse file lines
-	std::string line;
-
-	//while the file has lines
-	while (std::getline(file, line)) {
-		//add the liens data to the componenet vector
-		std::unique_ptr<Component> tempComp = createComp(line);
-		//if createComp returns nullptr
-		if (tempComp == nullptr) {
-			continue;
-		}
-		//add the component to comps
-		comps.push_back(std::move(tempComp));
-	}
-
-	//find the nodes in comps and make an unordered map of them
-	auto nodes = findNodes(comps);
-
-	//if UIC is off
-	if (!UIC) {
-		//start from a DC state
-		//create MNA matrix
-		System dcSystem = constructMatrix(comps, nodes, true);
-		//solve the system
-		std::vector<double> x = solve(dcSystem);
-		std::cout << "t=0.0";
-		//outpur the voltage at node
-		for (const auto& [node, index] : nodes) {
-			std::cout << " | V(" << node << ")=" << x[index];
-		}
-		std::cout << '\n';
-		//update caps and inductors
-		updateCapacitors(comps, nodes, x);
-		updateInductors(comps, nodes, x);
-	}
-
-	//loop that goes until timeStop
-	for (double t = timeIncrement; t <= timeStop + 1e-12; t += timeIncrement) {
-		//create MNA Matrix
-		System system = constructMatrix(comps, nodes);
-		//solve the system
-		std::vector<double> x = solve(system);
-		std::cout << "t=" << t;
-		//output the valotalge at each node
-		for (const auto& [node, index] : nodes) {
-			std::cout << " | V(" << node << ")=" << x[index];
-		}
-		std::cout << '\n';
-		//update caps and inductors
-		updateCapacitors(comps, nodes, x);
-		updateInductors(comps, nodes, x);
 	}
 	//return 0
 	return 0;
