@@ -489,7 +489,7 @@ int main() {
 			//solve the system
 			std::vector<double> x = solve(system);
 			std::cout << "t=" << t;
-			//output the valotalge at each node
+			//output the voltage at each node
 			for (const auto& [node, index] : nodes) {
 				std::cout << " | V(" << node << ")=" << x[index];
 			}
